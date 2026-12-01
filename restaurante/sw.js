@@ -38,7 +38,6 @@ self.addEventListener("push", function (e) {
     badge: "/assets/img/app/restaurante-192.png",
     tag: datos.tag || undefined,
     renotify: !!datos.tag,
-    requireInteraction: true,
     vibrate: [200, 100, 200, 100, 200],
     data: { url: datos.url || "/restaurante/pedidos.php" }
   }));
