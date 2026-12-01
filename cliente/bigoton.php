@@ -4,6 +4,7 @@ require_once "../includes/menu_programado.php";
 require_once "../includes/limite_platos.php";
 require_once "../includes/opciones_plato.php";
 require_once "../includes/agua_natural.php";
+require_once "../includes/push.php";
 date_default_timezone_set("America/Mexico_City");
 
 /* ── Modo prueba ── */
@@ -291,6 +292,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ordenar"])) {
             }
 
             $conexion->commit();
+            pushAvisoNuevoPedido($conexion, $id_pedido); // celulares del restaurante
             $exito         = true;
             $folioGenerado = $folio;
         } catch (Exception $e) {

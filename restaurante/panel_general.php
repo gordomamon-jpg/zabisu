@@ -257,6 +257,17 @@ $etiquetasPago = [
                 <button type="submit" class="pn-prueba__btn">Activar modo prueba</button>
             <?php endif; ?>
         </form>
+
+        <!-- Avisos de pedidos nuevos en este celular (push). Lo enciende el JS de abajo. -->
+        <div class="pn-prueba" id="pn-avisos" style="display:none">
+            <span class="pn-prueba__txt" data-estado="pedir">Recibe un aviso en este celular con cada pedido nuevo.</span>
+            <span class="pn-prueba__txt" data-estado="activo">Los avisos de pedidos nuevos están activos en este celular.</span>
+            <span class="pn-prueba__txt" data-estado="bloqueado">Los avisos están bloqueados. Actívalos en los ajustes del celular para esta app.</span>
+            <span class="pn-prueba__txt" data-estado="instalar">Para recibir avisos de pedidos en iPhone, primero instala la app: Compartir › Agregar a inicio.</span>
+            <span class="pn-prueba__txt" data-estado="error">No se pudieron activar los avisos. Intenta de nuevo.</span>
+            <button type="button" class="pn-prueba__btn" data-estado="pedir error" id="pn-avisos-activar">Activar avisos de pedidos</button>
+            <button type="button" class="pn-prueba__btn" data-estado="activo" id="pn-avisos-quitar">Desactivar</button>
+        </div>
     </div>
 
     <!-- Hoy: los números que se revisan a cada rato -->
@@ -352,6 +363,87 @@ $etiquetasPago = [
     </section>
 
     </div>
+
+    <script>
+    (function () {
+        var caja = document.getElementById("pn-avisos");
+        if (!caja) return;
+        var soporta = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+        var esIOS   = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        var esApp   = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+
+        function mostrar(estado) {
+            caja.style.display = "";
+            caja.querySelectorAll("[data-estado]").forEach(function (el) {
+                el.hidden = el.dataset.estado.split(" ").indexOf(estado) === -1;
+            });
+        }
+        if (!soporta) { if (esIOS && !esApp) mostrar("instalar"); return; }
+        if (Notification.permission === "denied") { mostrar("bloqueado"); return; }
+
+        function claveBytes(b64) {
+            var s = atob((b64 + "===".slice((b64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+            var a = new Uint8Array(s.length);
+            for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+            return a;
+        }
+        function enviar(datos) {
+            return fetch("push_restaurante.php", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify(datos)
+            }).then(function (r) { return r.json(); });
+        }
+        function registro() {
+            return navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; });
+        }
+        function suscribir() {
+            return registro().then(function (reg) {
+                return reg.pushManager.getSubscription().then(function (sub) {
+                    if (sub) return sub;
+                    return fetch("push_restaurante.php", { cache: "no-store", headers: { "Accept": "application/json" } })
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveBytes(d.publica) });
+                        });
+                });
+            }).then(function (sub) {
+                return enviar({ suscripcion: sub.toJSON() });
+            }).then(function (d) {
+                if (!d || !d.ok) throw new Error((d && d.mensaje) || "sin respuesta");
+                mostrar("activo");
+            });
+        }
+
+        // Si ya tenía avisos, se vuelve a guardar en silencio (por si el servidor la había perdido)
+        registro().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+            if (sub && Notification.permission === "granted") {
+                suscribir().catch(function () { mostrar("pedir"); });
+            } else {
+                mostrar("pedir");
+            }
+        }).catch(function () { mostrar("pedir"); });
+
+        document.getElementById("pn-avisos-activar").addEventListener("click", function () {
+            var btn = this;
+            btn.disabled = true;
+            Promise.resolve(Notification.requestPermission()).then(function (permiso) {
+                if (permiso === "granted") return suscribir();
+                if (permiso === "denied") { mostrar("bloqueado"); return; }
+            }).catch(function () {
+                mostrar("error");
+                if (window.zbVibrar) window.zbVibrar("error");
+            }).then(function () { btn.disabled = false; });
+        });
+
+        document.getElementById("pn-avisos-quitar").addEventListener("click", function () {
+            registro().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+                if (!sub) return;
+                return enviar({ quitar: sub.endpoint }).then(function () { return sub.unsubscribe(); });
+            }).then(function () { mostrar("pedir"); }).catch(function () { mostrar("pedir"); });
+        });
+    })();
+    </script>
 
     <p class="pz-pie pn-pie">© 2026 Zabisu - Sabor y Servicio. Todos los derechos reservados.</p>
 </main>

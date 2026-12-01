@@ -6,6 +6,7 @@ require_once "../includes/seguridad.php";
 require_once "../includes/limite_platos.php";
 require_once "../includes/diseno.php";
 require_once "../includes/origen.php";
+require_once "../includes/push.php";
 // Sin esto PHP usa UTC (6 h adelante): la hora de cierre "11:50" se
 // interpretaba como 5:50 AM de México y se rechazaban todos los pedidos.
 date_default_timezone_set("America/Mexico_City");
@@ -331,6 +332,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
             $conexion->commit();
 
             origenGuardar($conexion, (int)$id_pedido);
+            pushAvisoNuevoPedido($conexion, (int)$id_pedido); // celulares del restaurante
 
             unset($_SESSION["pedido_temporal"]);
 

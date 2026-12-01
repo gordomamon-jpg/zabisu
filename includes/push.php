@@ -16,6 +16,11 @@
     - 'llegada'    al avisar que el pedido llegó al punto (notificar_ruta.php / cron)
     Y a todos los celulares con avisos, cuando se publica el menú (pushAvisoMenu,
     desde restaurante/cron_menu.php cada 5 minutos).
+
+    Celulares del restaurante (tabla aparte, push_restaurante, para que no
+    les lleguen los avisos de clientes como "ya está el menú"): reciben
+    "Nuevo pedido" con cada pedido que entra (pushAvisoNuevoPedido, desde
+    cliente/pago.php y cliente/bigoton.php). Se activan en el panel general.
     Un error aquí nunca detiene lo demás: todo va dentro de try/catch.
 */
 
@@ -64,6 +69,18 @@ function pushPrepararTablas(PDO $c): void
         enviados   INT         NOT NULL DEFAULT 0,
         creado_en  TIMESTAMP   DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (id_pedido, tipo)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $c->exec("CREATE TABLE IF NOT EXISTS push_restaurante (
+        id_suscripcion INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        endpoint_hash  CHAR(64)     NOT NULL,
+        endpoint       VARCHAR(1000) NOT NULL,
+        p256dh         VARCHAR(200) NOT NULL,
+        auth           VARCHAR(100) NOT NULL,
+        usuario        VARCHAR(100) NULL,
+        agente         VARCHAR(255) NULL,
+        creado_en      TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+        ultimo_envio   DATETIME     NULL,
+        UNIQUE KEY uk_endpoint (endpoint_hash)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $c->exec("CREATE TABLE IF NOT EXISTS push_menu_enviados (
         id_menu    INT       NOT NULL PRIMARY KEY,
@@ -213,11 +230,13 @@ function pushVincular(PDO $c, int $idPedido, array $sub, string $agente = ""): b
 
 /*
     Manda un mensaje a varias suscripciones a la vez (curl_multi).
-    $subs: filas de push_suscripciones. Devuelve cuántas lo aceptaron.
+    $subs: filas de push_suscripciones (o de push_restaurante, con
+    $deRestaurante). Devuelve cuántas lo aceptaron.
     Las que el servicio da por vencidas (404/410) se borran.
 */
-function pushEnviar(PDO $c, array $subs, array $mensaje, int $ttl = 86400, string $urgencia = "normal"): int
+function pushEnviar(PDO $c, array $subs, array $mensaje, int $ttl = 86400, string $urgencia = "normal", bool $deRestaurante = false): int
 {
+    $tabla = $deRestaurante ? "push_restaurante" : "push_suscripciones";
     if (!$subs) return 0;
     $claves = pushClaves($c);
     $json   = json_encode($mensaje, JSON_UNESCAPED_UNICODE);
@@ -256,8 +275,8 @@ function pushEnviar(PDO $c, array $subs, array $mensaje, int $ttl = 86400, strin
     } while ($activos && $estado === CURLM_OK);
 
     $ok = 0;
-    $stOk    = $c->prepare("UPDATE push_suscripciones SET ultimo_envio = NOW() WHERE id_suscripcion = :id");
-    $stBorra = $c->prepare("DELETE FROM push_suscripciones WHERE id_suscripcion = :id");
+    $stOk    = $c->prepare("UPDATE $tabla SET ultimo_envio = NOW() WHERE id_suscripcion = :id");
+    $stBorra = $c->prepare("DELETE FROM $tabla WHERE id_suscripcion = :id");
     $stDesl  = $c->prepare("DELETE FROM push_pedido WHERE id_suscripcion = :id");
     foreach ($manejadores as [$ch, $idSub]) {
         $codigo = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -266,7 +285,7 @@ function pushEnviar(PDO $c, array $subs, array $mensaje, int $ttl = 86400, strin
             $stOk->execute([":id" => $idSub]);
         } elseif ($codigo === 404 || $codigo === 410) {
             $stBorra->execute([":id" => $idSub]);
-            $stDesl->execute([":id" => $idSub]);
+            if (!$deRestaurante) $stDesl->execute([":id" => $idSub]);
         } else {
             error_log("Push: respuesta " . $codigo . " del servicio para la suscripción " . $idSub);
         }
@@ -448,6 +467,96 @@ function pushAvisoMenu(PDO $c): int
         return $enviados;
     } catch (Throwable $e) {
         error_log("Push (menú): " . $e->getMessage());
+        return 0;
+    }
+}
+
+/* ── Celulares del restaurante ─────────────────────────────── */
+
+/* Guarda (o actualiza) la suscripción de un celular del restaurante */
+function pushRestauranteGuardar(PDO $c, array $sub, string $usuario = "", string $agente = ""): bool
+{
+    pushPrepararTablas($c);
+    $endpoint = (string)($sub["endpoint"] ?? "");
+    $p256dh   = (string)($sub["keys"]["p256dh"] ?? "");
+    $auth     = (string)($sub["keys"]["auth"] ?? "");
+    if (!pushEndpointValido($endpoint) || strlen($endpoint) > 1000) return false;
+    if (strlen(pushB64uDec($p256dh)) !== 65 || strlen(pushB64uDec($auth)) !== 16) return false;
+
+    $c->prepare(
+        "INSERT INTO push_restaurante (endpoint_hash, endpoint, p256dh, auth, usuario, agente)
+         VALUES (:h, :e, :p, :a, :u, :ag)
+         ON DUPLICATE KEY UPDATE p256dh = VALUES(p256dh), auth = VALUES(auth),
+                                 usuario = VALUES(usuario), agente = VALUES(agente)"
+    )->execute([":h" => hash("sha256", $endpoint), ":e" => $endpoint, ":p" => $p256dh, ":a" => $auth,
+                ":u" => mb_substr($usuario, 0, 100), ":ag" => mb_substr($agente, 0, 255)]);
+    return true;
+}
+
+function pushRestauranteQuitar(PDO $c, string $endpoint): void
+{
+    pushPrepararTablas($c);
+    $c->prepare("DELETE FROM push_restaurante WHERE endpoint_hash = :h")
+      ->execute([":h" => hash("sha256", $endpoint)]);
+}
+
+/*
+    "Nuevo pedido" a todos los celulares del restaurante con avisos.
+    Se llama justo después de guardar el pedido; un pedido solo se guarda
+    una vez, así que no hace falta candado. Devuelve cuántos lo recibieron.
+*/
+function pushAvisoNuevoPedido(PDO $c, int $idPedido): int
+{
+    try {
+        pushPrepararTablas($c);
+        $subs = $c->query("SELECT * FROM push_restaurante")->fetchAll(PDO::FETCH_ASSOC);
+        if (!$subs) return 0;
+
+        $st = $c->prepare(
+            "SELECT p.folio, p.nombre_cliente, p.total, p.metodo_pago, p.es_prueba,
+                    h.hora_entrega, u.nombre_ubicacion,
+                    (SELECT COUNT(*) FROM pedido_menus pm WHERE pm.id_pedido = p.id_pedido) AS comidas,
+                    (SELECT MIN(md.fecha) FROM pedido_menus pm
+                       JOIN detalle_pedido dp ON dp.id_pedido_menu = pm.id_pedido_menu
+                       JOIN productos pr      ON pr.id_producto = dp.id_producto
+                       JOIN menu_dia md       ON md.id_menu = pr.id_menu
+                      WHERE pm.id_pedido = p.id_pedido) AS fecha_menu
+               FROM pedidos p
+               JOIN horarios_ubicacion h ON h.id_horario = p.id_horario
+               JOIN ubicaciones u        ON u.id_ubicacion = h.id_ubicacion
+              WHERE p.id_pedido = :id"
+        );
+        $st->execute([":id" => $idPedido]);
+        $p = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$p) return 0;
+
+        $comidas = (int)$p["comidas"];
+        $titulo  = ((int)$p["es_prueba"] ? "(Prueba) " : "") . "Nuevo pedido · "
+                 . ($comidas > 0 ? $comidas . ($comidas === 1 ? " comida" : " comidas") : "solo extras");
+
+        // Para qué día es, solo si no es hoy (en la noche llegan los de mañana)
+        $dias = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+        $paraCuando = "";
+        if (!empty($p["fecha_menu"]) && $p["fecha_menu"] !== date("Y-m-d")) {
+            $paraCuando = $p["fecha_menu"] === date("Y-m-d", strtotime("+1 day"))
+                ? "Para mañana · "
+                : "Para el " . $dias[(int)date("w", strtotime($p["fecha_menu"]))] . " · ";
+        }
+
+        $nombre = trim((string)$p["nombre_cliente"]);
+        $cuerpo = ($nombre !== "" ? $nombre . "\n" : "")
+                . $paraCuando . $p["nombre_ubicacion"] . " · " . date("g:i a", strtotime($p["hora_entrega"])) . "\n"
+                . "$" . number_format((float)$p["total"], 0) . " · " . $p["metodo_pago"] . " · " . strtoupper($p["folio"]);
+
+        $msg = [
+            "titulo" => $titulo,
+            "cuerpo" => $cuerpo,
+            "url"    => "/restaurante/pedidos.php",
+            "tag"    => "rest-pedido-" . $idPedido,
+        ];
+        return pushEnviar($c, $subs, $msg, 6 * 3600, "high", true);
+    } catch (Throwable $e) {
+        error_log("Push (nuevo pedido " . $idPedido . "): " . $e->getMessage());
         return 0;
     }
 }
