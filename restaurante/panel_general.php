@@ -25,14 +25,40 @@ $stmtHoy->execute([":hoy" => $hoy]);
 $resumenHoy = $stmtHoy->fetch(PDO::FETCH_ASSOC);
 
 /*
-    Comidas de hoy (filas en pedido_menus)
+    Menú en curso: el que está recibiendo pedidos ahora (el más próximo
+    activo y sin cerrar); si ninguno está abierto, el de hoy. Así, en la
+    noche, los pedidos que llegan para mañana ya no se suman a los de hoy.
 */
-$sqlComidasHoy = "SELECT COUNT(*) FROM pedido_menus pm
-                  INNER JOIN pedidos p ON pm.id_pedido = p.id_pedido
-                  WHERE DATE(p.fecha_pedido) = :hoy AND p.es_prueba = 0";
-$stmtComidasHoy = $conexion->prepare($sqlComidasHoy);
-$stmtComidasHoy->execute([":hoy" => $hoy]);
-$comidasHoy = (int)$stmtComidasHoy->fetchColumn();
+$stmtMenuCurso = $conexion->prepare(
+    "SELECT MIN(fecha) FROM menu_dia
+     WHERE fecha >= :hoy AND activo = 1 AND pedido_hasta >= NOW()"
+);
+$stmtMenuCurso->execute([":hoy" => $hoy]);
+$fechaMenuCurso = $stmtMenuCurso->fetchColumn() ?: $hoy;
+
+/*
+    Comidas y pedidos del menú en curso. El día de un pedido es el del
+    menú que pidió (igual que en pedidos.php y resumen_dia.php).
+*/
+$stmtComidasHoy = $conexion->prepare(
+    "SELECT COUNT(DISTINCT p.id_pedido) AS pedidos, COALESCE(SUM(mc.num_menus), 0) AS comidas
+     FROM pedidos p
+     LEFT JOIN (SELECT id_pedido, COUNT(*) AS num_menus FROM pedido_menus GROUP BY id_pedido) mc
+            ON mc.id_pedido = p.id_pedido
+     LEFT JOIN (
+         SELECT pm2.id_pedido, MIN(md2.fecha) AS fecha_menu
+         FROM pedido_menus pm2
+         INNER JOIN detalle_pedido dp2 ON dp2.id_pedido_menu = pm2.id_pedido_menu
+         INNER JOIN productos pr2 ON pr2.id_producto = dp2.id_producto
+         INNER JOIN menu_dia md2 ON md2.id_menu = pr2.id_menu
+         GROUP BY pm2.id_pedido
+     ) AS mi ON mi.id_pedido = p.id_pedido
+     WHERE p.es_prueba = 0 AND COALESCE(mi.fecha_menu, DATE(p.fecha_pedido)) = :fecha"
+);
+$stmtComidasHoy->execute([":fecha" => $fechaMenuCurso]);
+$delMenuCurso  = $stmtComidasHoy->fetch(PDO::FETCH_ASSOC);
+$comidasHoy    = (int)$delMenuCurso["comidas"];
+$pedidosMenuCurso = (int)$delMenuCurso["pedidos"];
 
 /*
     Menú activo de hoy
@@ -114,6 +140,15 @@ $diasNombres = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes",
 $tituloDia   = ucfirst($diasNombres[(int)date("w")]) . " " . date("j");
 $nuevosHoy   = (int)$resumenHoy["nuevos"];
 
+// Cómo nombrar el día del menú en curso junto a los números: "hoy", "mañana" o "el martes"
+if ($fechaMenuCurso === $hoy) {
+    $diaMenuCurso = "hoy";
+} elseif ($fechaMenuCurso === date("Y-m-d", strtotime("+1 day"))) {
+    $diaMenuCurso = "mañana";
+} else {
+    $diaMenuCurso = "el " . $diasNombres[(int)date("w", strtotime($fechaMenuCurso))];
+}
+
 /*
     Gastos anotados en la semana (misma semana que abre gastos_semana.php:
     el fin de semana ya cuenta la siguiente). Si está en cero, el botón lo avisa.
@@ -130,8 +165,8 @@ $horaMenuHoy = $menuHoy ? date("g:i a", strtotime($menuHoy["pedido_hasta"])) : "
 */
 $grupos = [
     "El día" => [
-        ["pedidos.php", "Panel de pedidos", "pedidos", (int)$resumenHoy["total_pedidos"] . " hoy", $nuevosHoy ? $nuevosHoy . " nuevo" . ($nuevosHoy !== 1 ? "s" : "") : ""],
-        ["resumen_dia.php", "Resumen del día", "resumen", $comidasHoy . " comida" . ($comidasHoy !== 1 ? "s" : ""), ""],
+        ["pedidos.php", "Panel de pedidos", "pedidos", $pedidosMenuCurso . " " . $diaMenuCurso, $nuevosHoy ? $nuevosHoy . " nuevo" . ($nuevosHoy !== 1 ? "s" : "") : ""],
+        ["resumen_dia.php?fecha=" . $fechaMenuCurso, "Resumen del día", "resumen", $comidasHoy . " comida" . ($comidasHoy !== 1 ? "s" : ""), ""],
         ["pedido_tableta.php", "Pedido tableta", "tableta", "", ""],
         ["../cliente/bigoton.php", "El Bigotón", "bigoton", "", ""],
     ],
@@ -227,8 +262,8 @@ $etiquetasPago = [
     <!-- Hoy: los números que se revisan a cada rato -->
     <section class="pn-kpis" aria-label="Hoy">
         <div class="pn-kpi"><b><?php echo "$" . number_format((float)$resumenHoy["total_ventas"], 0); ?></b><span>vendido hoy</span></div>
-        <div class="pn-kpi"><b><?php echo (int)$resumenHoy["total_pedidos"]; ?></b><span>pedidos</span></div>
-        <div class="pn-kpi"><b><?php echo $comidasHoy; ?></b><span>comidas</span></div>
+        <div class="pn-kpi"><b><?php echo $pedidosMenuCurso; ?></b><span>pedidos <?php echo $diaMenuCurso; ?></span></div>
+        <div class="pn-kpi"><b><?php echo $comidasHoy; ?></b><span>comidas <?php echo $diaMenuCurso; ?></span></div>
         <a class="pn-kpi<?php echo $nuevosHoy ? " pn-kpi--alerta" : ""; ?>" href="pedidos.php"><b><?php echo $nuevosHoy; ?></b><span>sin revisar</span></a>
     </section>
 
