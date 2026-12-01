@@ -7,6 +7,8 @@ date_default_timezone_set("America/Mexico_City");
 
 require_once "../includes/diseno.php";
 require_once "../includes/agua_natural.php";
+require_once "../includes/origen.php";
+origenCapturar(); // ?origen=instagram de los links de redes
 
 /* ── Aviso día mundialista (activar: cambiar false por in_array(date('Y-m-d'), ['YYYY-MM-DD', ...])) ── */
 if (false): ?>

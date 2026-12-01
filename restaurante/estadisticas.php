@@ -1,6 +1,7 @@
 <?php
 require_once "../config/db.php";
 require_once "auth_check.php";
+require_once "../includes/origen.php";
 
 /*
     Rango de fechas (por defecto: mes actual)
@@ -48,6 +49,39 @@ $sqlKpis = "SELECT
 $stmtKpis = $conexion->prepare($sqlKpis);
 $stmtKpis->execute([":fi" => $fechaInicio, ":ff" => $fechaFin]);
 $kpis = $stmtKpis->fetch(PDO::FETCH_ASSOC);
+
+/*
+    ¿De dónde llegan los pedidos? (?origen= de los links de redes; sin
+    origen = directo). Cliente nuevo = su primer pedido con ese teléfono.
+*/
+$pedidosPorOrigen = [];
+try {
+    origenPrepararTabla($conexion);
+    $stmtOrigen = $conexion->prepare(
+        "SELECT COALESCE(po.origen, 'directo') AS origen,
+                COUNT(*) AS pedidos,
+                COALESCE(SUM(mc.num_menus), 0) AS comidas,
+                SUM(CASE WHEN p.telefono <> '' AND NOT EXISTS (
+                        SELECT 1 FROM pedidos p0
+                        WHERE p0.telefono = p.telefono AND p0.es_prueba = 0 AND p0.id_pedido < p.id_pedido
+                    ) THEN 1 ELSE 0 END) AS nuevos
+         FROM pedidos p
+         LEFT JOIN pedido_origen po ON po.id_pedido = p.id_pedido
+         LEFT JOIN (SELECT id_pedido, COUNT(*) AS num_menus FROM pedido_menus GROUP BY id_pedido) mc
+                ON mc.id_pedido = p.id_pedido
+         LEFT JOIN $subFecha ON mi.id_pedido = p.id_pedido
+         WHERE COALESCE(mi.fecha_menu, DATE(p.fecha_pedido)) BETWEEN :fi AND :ff
+           AND p.es_prueba = 0
+         GROUP BY COALESCE(po.origen, 'directo')
+         ORDER BY pedidos DESC"
+    );
+    $stmtOrigen->execute([":fi" => $fechaInicio, ":ff" => $fechaFin]);
+    $pedidosPorOrigen = $stmtOrigen->fetchAll(PDO::FETCH_ASSOC);
+} catch (Throwable $e) {
+    error_log("estadisticas origen: " . $e->getMessage());
+}
+$nombresOrigen = ["instagram" => "Instagram", "facebook" => "Facebook", "whatsapp" => "WhatsApp",
+                  "tiktok" => "TikTok", "directo" => "Directo / sin link"];
 
 /*
     Total de comidas
@@ -338,6 +372,39 @@ function fmtFecha($fecha)
                     <div class="ubicacion-barra__nums">
                         <strong><?php echo fmtPeso($ub["total"]); ?></strong>
                         <span><?php echo (int)$ub["pedidos"]; ?> ped.</span>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- ORIGEN DE LOS PEDIDOS -->
+    <?php if (!empty($pedidosPorOrigen)): ?>
+    <div class="bloque-formulario">
+        <h2>¿De dónde llegan los pedidos?</h2>
+        <p class="nota-formulario" style="margin:4px 0 14px;">
+            Según el link con el que entró el cliente en los últimos 7 días (por ejemplo, el de Instagram).
+            Se registra desde el 1 de diciembre de 2026.
+        </p>
+        <div class="estadisticas-ubicaciones">
+            <?php
+            $maxOr = max(array_column($pedidosPorOrigen, "pedidos")) ?: 1;
+            foreach ($pedidosPorOrigen as $or):
+                $pct = round(($or["pedidos"] / $maxOr) * 100);
+                $nombreOr = $nombresOrigen[$or["origen"]] ?? ucfirst($or["origen"]);
+            ?>
+                <div class="ubicacion-barra">
+                    <div class="ubicacion-barra__info">
+                        <span class="ubicacion-barra__nombre"><?php echo htmlspecialchars($nombreOr); ?></span>
+                        <span class="ubicacion-barra__tipo"><?php echo (int)$or["nuevos"]; ?> <?php echo (int)$or["nuevos"] === 1 ? "cliente nuevo" : "clientes nuevos"; ?></span>
+                    </div>
+                    <div class="ubicacion-barra__track">
+                        <div class="ubicacion-barra__fill" style="width:<?php echo $pct; ?>%"></div>
+                    </div>
+                    <div class="ubicacion-barra__nums">
+                        <strong><?php echo (int)$or["pedidos"]; ?> ped.</strong>
+                        <span><?php echo (int)$or["comidas"]; ?> comidas</span>
                     </div>
                 </div>
             <?php endforeach; ?>

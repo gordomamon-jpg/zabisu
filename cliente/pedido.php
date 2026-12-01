@@ -8,6 +8,8 @@ require_once "../includes/opciones_plato.php";
 require_once "../includes/modo_notificacion.php";
 require_once "../includes/diseno.php";
 require_once "../includes/agua_natural.php";
+require_once "../includes/origen.php";
+origenCapturar();
 
 // Con la API oficial de WhatsApp se pide el WhatsApp; en modo correo, el correo
 $contactoWA = MODO_NOTIFICACION === 'api';
