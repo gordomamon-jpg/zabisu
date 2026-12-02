@@ -62,27 +62,8 @@ if (!$menuActivo) {
 
     if ($disenoNuevo) {
         require_once "../includes/pz_aviso.php";
-        $horaBonita = fn($ts) => date("g:i", $ts) . " " . (date("A", $ts) === "AM" ? "am" : "pm");
-        $boleto = null;
-        if ($proximoMenu) {
-            $ts = strtotime($proximoMenu["publicado_desde"]);
-            $tsCierre = strtotime($proximoMenu["pedido_hasta"]);
-            $boleto = [
-                "titulo" => "Próximos pedidos",
-                "lineas" => [
-                    "<b>" . ucfirst($diasES[date("l", $ts)] ?? "") . " " . date("j", $ts) . " de " . ($mesesES[date("m", $ts)] ?? "") . "</b>",
-                    "Abrimos a las <b>" . $horaBonita($ts) . "</b> y cerramos a las <b>" . $horaBonita($tsCierre) . "</b>",
-                ],
-            ];
-        }
-        pzPantallaAviso([
-            "titulo"   => "¡Ya cerramos por hoy!",
-            "letrero"  => "Cerrado",
-            "letrero2" => "Volvemos pronto",
-            "texto"    => $proximoMenu
-                ? "Por hoy ya no tomamos pedidos. ¡Gracias por tu antojo! Aquí abajo te decimos cuándo vuelve a abrir."
-                : "Por hoy ya no tomamos pedidos. El menú del día se publica a las <b>6:00 pm</b>: regresa a esa hora para pedir.",
-            "boleto"   => $boleto,
+        require_once "../includes/menu_cerrado.php";
+        pzPantallaAviso(menuCerradoAviso($conexion) + [
             "botones"  => [
                 ["texto" => "Ver el menú", "url" => "menu.php", "tipo" => "principal"],
                 ["texto" => "Consultar un pedido que ya hice", "url" => "estado_pedido.php", "tipo" => "liga"],

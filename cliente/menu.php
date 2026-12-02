@@ -165,23 +165,8 @@ if (!$menuActivo) {
 
     if ($disenoNuevo) {
         require_once "../includes/pz_aviso.php";
-        $boleto = null;
-        if ($proximoTexto) {
-            [$proximoPublica, $proximoSirve] = explode('|', $proximoTexto);
-            $boleto = [
-                "titulo" => "Próximo menú",
-                "lineas" => [
-                    "Para el <b>" . htmlspecialchars($proximoSirve) . "</b>",
-                    "Lo publicamos la noche del <b>" . htmlspecialchars($proximoPublica) . "</b>",
-                ],
-            ];
-        }
-        pzPantallaAviso([
-            "titulo"   => "Hoy no hay menú",
-            "letrero"  => "Cerrado",
-            "letrero2" => "Ya casi",
-            "texto"    => "Todavía no publicamos el siguiente menú. Esta página se actualiza sola en cuanto salga.",
-            "boleto"   => $boleto,
+        require_once "../includes/menu_cerrado.php";
+        pzPantallaAviso(menuCerradoAviso($conexion, true) + [
             "botones"  => [
                 ["texto" => "Consultar un pedido que ya hice", "url" => "estado_pedido.php", "tipo" => "contorno"],
             ],
