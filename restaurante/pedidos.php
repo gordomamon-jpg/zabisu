@@ -1168,6 +1168,24 @@ document.addEventListener("DOMContentLoaded", function () {
     // --imprimir), que además sirve para los botones que aparecen al confirmar un pago.
     var iframeTicket = document.getElementById("iframe-ticket");
 
+    // Imprime el ticket del iframe una sola vez, cuando ya cargaron sus letras
+    // (ZABISU en Alfa Slab One); si tardan más de 1.5 s imprime de todos modos.
+    // ticket.php no se imprime solo dentro del iframe, para que no salga doble.
+    function imprimirTicketCargado() {
+        var ventana = iframeTicket.contentWindow;
+        var doc = iframeTicket.contentDocument;
+        var impreso = false;
+        function imprimir() {
+            if (impreso) return;
+            impreso = true;
+            ventana.focus();
+            ventana.print();
+        }
+        var listo = doc && doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
+        listo.then(imprimir, imprimir);
+        setTimeout(imprimir, 1500);
+    }
+
     document.addEventListener("click", function (e) {
         var btn = e.target.closest(".btn-tabla--imprimir");
         if (!btn) return;
@@ -1187,10 +1205,7 @@ document.addEventListener("DOMContentLoaded", function () {
         fetch("imprimir_y_notificar.php?id=" + id, { cache: "no-store" }).then(revisarEstadosWAPronto);
 
         // Cargar ticket en iframe oculto y disparar print
-        iframeTicket.onload = function () {
-            iframeTicket.contentWindow.focus();
-            iframeTicket.contentWindow.print();
-        };
+        iframeTicket.onload = imprimirTicketCargado;
         iframeTicket.src = "ticket.php?id=" + id + (separado ? "&separado=1" : "");
     });
 
@@ -1554,10 +1569,7 @@ document.addEventListener("DOMContentLoaded", function () {
             localStorage.setItem(key, "1");
             setTimeout(function () {
                 fetch("imprimir_y_notificar.php?id=" + orden.id, { cache: "no-store" }).then(revisarEstadosWAPronto);
-                iframeTicket.onload = function () {
-                    iframeTicket.contentWindow.focus();
-                    iframeTicket.contentWindow.print();
-                };
+                iframeTicket.onload = imprimirTicketCargado;
                 iframeTicket.src = "ticket.php?id=" + orden.id + (orden.num_menus > 1 ? "&separado=1" : "");
             }, idx * 3000);
         });

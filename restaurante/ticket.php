@@ -705,8 +705,11 @@ function obtenerTextoEstadoPagoTicket($estadoPago)
 <?php endif; ?>
 
 <script>
-// Espera a que carguen las letras del encabezado (ZABISU) antes de imprimir
+// Espera a que carguen las letras del encabezado (ZABISU) antes de imprimir.
+// Dentro del panel de pedidos (iframe) imprime el panel, no el ticket:
+// si los dos lo hicieran saldría doble.
 window.onload = function () {
+    if (window.self !== window.top) return;
     var listo = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     var impreso = false;
     function imprimir() { if (!impreso) { impreso = true; window.print(); } }
