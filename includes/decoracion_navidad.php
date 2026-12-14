@@ -1,6 +1,6 @@
 <?php
 /*
-    Ticket navideño (14 al 17 de diciembre de 2026): logo grande con el
+    Ticket navideño (13 al 17 de diciembre de 2026): logo grande con el
     nombre ZABISU, y una de tres decoraciones al azar por folio:
       11 = Gorrito (gorro de Santa sobre la Z y nevada a los lados)
       12 = Guirnalda (esferas colgando y separadores con estrellas)
@@ -9,7 +9,7 @@
     Lo usa includes/decoracion_ticket.php; ?tema=11|12|13 fuerza uno.
 */
 
-const TICKET_NAVIDAD_DESDE = '2026-12-14';
+const TICKET_NAVIDAD_DESDE = '2026-12-13';
 const TICKET_NAVIDAD_HASTA = '2026-12-17';
 const TEMAS_NAVIDAD = [11, 12, 13];
 
