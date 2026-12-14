@@ -477,6 +477,9 @@ function obtenerTextoEstadoPagoTicket($estadoPago)
     <div class="ticket ticket-separado">
         <?php echo decoracionArriba($tema); ?>
 
+<?php if (esTemaNavidad($tema)): ?>
+    <?php echo encabezadoNavidad($tema, (string)$pedido["folio"], date("d/m/Y g:i A", strtotime($pedido["fecha_pedido"]))); ?>
+<?php else: ?>
         <div class="ticket-header">
             <img class="ticket-logo" src="../assets/img/dd.png" alt="Zabisu">
             <div class="ticket-header__info">
@@ -486,6 +489,7 @@ function obtenerTextoEstadoPagoTicket($estadoPago)
             </div>
     <?php echo decoracionEncabezado($tema); ?>
         </div>
+<?php endif; ?>
 
         <?php echo separadorTicket($tema); ?>
 
@@ -569,6 +573,9 @@ function obtenerTextoEstadoPagoTicket($estadoPago)
 
 <div class="ticket">
     <?php echo decoracionArriba($tema); ?>
+<?php if (esTemaNavidad($tema)): ?>
+    <?php echo encabezadoNavidad($tema, (string)$pedido["folio"], date("d/m/Y g:i A", strtotime($pedido["fecha_pedido"]))); ?>
+<?php else: ?>
     <div class="ticket-header">
         <img class="ticket-logo" src="../assets/img/dd.png" alt="Zabisu">
         <div class="ticket-header__info">
@@ -578,6 +585,7 @@ function obtenerTextoEstadoPagoTicket($estadoPago)
         </div>
     <?php echo decoracionEncabezado($tema); ?>
     </div>
+<?php endif; ?>
 
     <?php echo separadorTicket($tema); ?>
 
@@ -697,8 +705,13 @@ function obtenerTextoEstadoPagoTicket($estadoPago)
 <?php endif; ?>
 
 <script>
+// Espera a que carguen las letras del encabezado (ZABISU) antes de imprimir
 window.onload = function () {
-    window.print();
+    var listo = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    var impreso = false;
+    function imprimir() { if (!impreso) { impreso = true; window.print(); } }
+    listo.then(imprimir, imprimir);
+    setTimeout(imprimir, 1500);
 };
 </script>
 

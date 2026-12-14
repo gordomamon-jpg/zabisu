@@ -1,9 +1,11 @@
 <?php
 /*
-    Decoración de temporada para el ticket (Día de Muertos).
+    Decoración de temporada para el ticket (Día de Muertos y Navidad).
     Todo es SVG en negro sobre blanco: la impresora térmica solo imprime
     negro, así que nada de grises ni degradados.
 */
+
+require_once __DIR__ . "/decoracion_navidad.php";
 
 // Temporada activa (inclusive). Fuera de estas fechas el ticket es el normal.
 const TICKET_MUERTOS_DESDE = '2026-10-25';
@@ -14,12 +16,14 @@ const TICKET_MUERTOS_HASTA = '2026-11-02';
     2 = sello (B), 3 = hilo de calaveritas (C). Se sortea con el folio, así cada pedido
     sale con una al azar pero al reimprimirlo sale la misma.
     ?tema=1|2|3 fuerza una en cualquier fecha (para mostrarlas antes de
-    que empiece la temporada).
+    que empiece la temporada). Navidad: 11|12|13 (includes/decoracion_navidad.php).
 */
 function temaTicket(string $folio): int
 {
     $forzado = (int)($_GET["tema"] ?? 0);
-    if ($forzado >= 1 && $forzado <= 3) return $forzado;
+    if (($forzado >= 1 && $forzado <= 3) || esTemaNavidad($forzado)) return $forzado;
+    $navidad = temaNavidadDelDia($folio);
+    if ($navidad) return $navidad;
     $hoy = date('Y-m-d');
     if ($hoy < TICKET_MUERTOS_DESDE || $hoy > TICKET_MUERTOS_HASTA) return 0;
     return abs(crc32("tema-" . $folio)) % 3 + 1;
@@ -275,12 +279,12 @@ function cssDecoracionTicket(): string
         .sep-hilo { margin: 4px 0; }
         .deco-pie { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 0; font-size: 11px; font-weight: 900; letter-spacing: 1px; }
         .deco-sello { flex-shrink: 0; }
-    ";
+    " . cssNavidadTicket();
 }
 
 function decoracionArriba(int $tema): string
 {
-    if ($tema === 0) return "";
+    if ($tema === 0 || esTemaNavidad($tema)) return "";
     $estilo = estiloDeco($tema);
     if ($estilo === "a") return "<div class='deco-chica'>" . svgBanderitas() . "</div>";
     if ($estilo !== "actual") return "";
@@ -291,6 +295,7 @@ function decoracionArriba(int $tema): string
 // Separador entre secciones: guirnalda de cempasúchil en el altar, línea normal en los demás
 function separadorTicket(int $tema): string
 {
+    if (esTemaNavidad($tema)) return separadorNavidad($tema);
     if ($tema !== 0 && estiloDeco($tema) === "c") return "<div class='sep-hilo'>" . svgHiloCalaveritas() . "</div>";
     if (estiloDeco($tema) !== "actual") return "<div class='line'></div>";
     return $tema === 2 ? "<div class='sep-flores'>" . svgSeparadorFlores() . "</div>" : "<div class='line'></div>";
@@ -299,13 +304,14 @@ function separadorTicket(int $tema): string
 // Propuesta B: calaverita dentro del encabezado, a la altura del logo (no gasta papel)
 function decoracionEncabezado(int $tema): string
 {
-    if ($tema === 0 || estiloDeco($tema) !== "b") return "";
+    if ($tema === 0 || esTemaNavidad($tema) || estiloDeco($tema) !== "b") return "";
     return "<div class='deco-sello'>" . svgCalaveritaSola("15mm") . "</div>";
 }
 
 function decoracionAbajo(int $tema, string $nombre, string $semilla): string
 {
     if ($tema === 0) return "";
+    if (esTemaNavidad($tema)) return pieNavidad($tema);
     if (estiloDeco($tema) !== "actual") return pieMuertosCorto();
     $html = "";
     if ($tema === 3) {
