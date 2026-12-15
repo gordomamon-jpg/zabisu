@@ -10,6 +10,8 @@ require_once "../includes/push.php";
 // Sin esto PHP usa UTC (6 h adelante): la hora de cierre "11:50" se
 // interpretaba como 5:50 AM de México y se rechazaban todos los pedidos.
 date_default_timezone_set("America/Mexico_City");
+// Aviso de cambio de cuenta (Banorte -> Mercado Pago), solo esta semana
+$avisoCuentaNueva = date("Y-m-d") <= "2026-12-17";
 iniciarSesionSegura();
 
 if (empty($_SESSION["pedido_temporal"])) {
@@ -655,6 +657,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
     .pago-error ul { margin: 0; padding: 0 0 0 16px; }
     .pago-error li { margin-bottom: 4px; }
     .pago-error li:last-child { margin-bottom: 0; }
+    /* Aviso de cambio de cuenta (hasta 17-dic-2026) */
+    .pg-cuenta .pg-sello--nueva { top: 18px; right: 12px; padding: 5px 9px; border: 2.5px solid #B4400A; color: #B4400A;
+        font-size: 15px; line-height: 1.05; text-align: center; text-transform: uppercase; transform: rotate(9deg); opacity: .9; }
+    .pg-cuenta .pg-cuenta__cambio { margin: 10px 0 0; padding: 8px 10px; border-left: 4px solid #B4400A; background: rgba(180,64,10,.1);
+        font: 400 14.5px/1.4 system-ui, -apple-system, sans-serif; color: #22180F; }
+    .pg-cuenta .pg-cuenta__cambio b { font-weight: 700; }
+    .pago-cambio-cuenta { margin: 8px 0 0; padding: 8px 10px; border-left: 4px solid #FF7A00; background: rgba(255,122,0,.1);
+        font-size: 14px; line-height: 1.4; color: #ECEBE7; }
     </style>
     <?php if ($disenoNuevo): ?>
     <link rel="preload" href="../assets/fonts/kaushan-script-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -773,6 +783,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
                     <div class="pg-cuenta">
                         <span class="pg-cuenta__grapa" aria-hidden="true"></span>
                         <p class="pg-cuenta__titulo">La cuenta</p>
+                        <?php if ($avisoCuentaNueva): ?><span class="pg-sello pg-sello--nueva" aria-hidden="true">Cuenta<br>nueva</span><?php endif; ?>
                         <div class="pg-cuenta__total"><span>Total</span><b>$<?php echo number_format($totalPedido, 2); ?></b></div>
                         <div class="pg-cuenta__linea"><span>Mercado Pago</span><b>Diana Piña</b></div>
 
@@ -783,6 +794,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
                                 <span class="copiar-campo__accion">Copiar</span>
                             </button>
                         </div>
+                        <?php if ($avisoCuentaNueva): ?><p class="pg-cuenta__cambio" role="note"><b>Cambiamos de cuenta:</b> ya <b>no</b> transfieras a Banorte. Usa esta CLABE de Mercado Pago.</p><?php endif; ?>
                         <div class="copiar-campo">
                             <span class="copiar-campo__label">Concepto</span>
                             <button type="button" class="copiar-campo__btn" data-copiar="texto-concepto">
@@ -920,6 +932,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
                 <span class="copiar-campo__accion">Copiar</span>
             </button>
         </div>
+        <?php if ($avisoCuentaNueva): ?><p class="pago-cambio-cuenta" role="note"><b>Cambiamos de cuenta:</b> ya <b>no</b> transfieras a Banorte. Usa esta CLABE de Mercado Pago.</p><?php endif; ?>
 
         <div class="copiar-campo">
             <span class="copiar-campo__label">Concepto</span>
