@@ -177,8 +177,9 @@ function cssNavidadTicket(): string
     ";
 }
 
-// Encabezado completo (logo grande + ZABISU + folio y fecha)
-function encabezadoNavidad(int $tema, string $folio, string $fecha): string
+// Versión grande (15-dic): ~24-26 cm por ticket; se pasaba del tamaño de
+// papel de la impresora y dejaba una hoja casi en blanco. Se ve con ?nav=grande.
+function encabezadoNavidadGrande(int $tema, string $folio, string $fecha): string
 {
     $folioHtml = "<div class='nav-folio'><div class='folio'>" . htmlspecialchars($folio) . "</div>"
                . "<div class='small'>" . htmlspecialchars($fecha) . "</div></div>";
@@ -209,12 +210,12 @@ function encabezadoNavidad(int $tema, string $folio, string $fecha): string
     return "";
 }
 
-function separadorNavidad(int $tema): string
+function separadorNavidadGrande(int $tema): string
 {
     return $tema === 12 ? navSeparadorEstrellas() : "<div class='line'></div>";
 }
 
-function pieNavidad(int $tema): string
+function pieNavidadGrande(int $tema): string
 {
     if ($tema === 11) {
         return "<div class='line'></div>" . navFilaCopos()
@@ -230,5 +231,81 @@ function pieNavidad(int $tema): string
              . "<div class='nav-pie' style='font-size:12px;font-weight:800;letter-spacing:1px;margin:0 0 6px'>¡JO, JO, JO! BUEN PROVECHO</div>"
              . navTejido(18);
     }
+    return "";
+}
+
+// ── Versión corta (la que se imprime): mide casi lo mismo que el ticket normal ──
+
+function navidadGrande(): bool
+{
+    return ($_GET["nav"] ?? "") === "grande";
+}
+
+// Gorro chico para el logo de 80 px
+function navGorroChico(): string
+{
+    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 52' aria-hidden='true' style='position:absolute;left:40px;top:7px;width:32px;transform:rotate(14deg)'>"
+         . "<path d='M6,40 C10,18 30,4 54,10 C46,16 44,28 46,40 Z' fill='#000'/>"
+         . "<rect x='3' y='36' width='48' height='12' rx='6' fill='#fff' stroke='#000' stroke-width='3'/>"
+         . "<circle cx='55' cy='10' r='7' fill='#fff' stroke='#000' stroke-width='3'/></svg>";
+}
+
+// Guirnalda delgada: ~7 mm
+function navGuirnaldaChica(): string
+{
+    $w = NAV_ANCHO;
+    $s = "<path d='M0,4 H{$w}' stroke='#000' stroke-width='5' fill='none' stroke-dasharray='1.4 1.6'/>"
+       . "<path d='M0,4 H{$w}' stroke='#000' stroke-width='1.8' fill='none'/>";
+    foreach ([[24, 0], [78, 1], [136, 2], [194, 0], [248, 1]] as [$x, $m]) {
+        $s .= navEsfera($x, 14.5, 6, $m);
+    }
+    return navSvg($w, 21, $s);
+}
+
+// Copos en la esquina del encabezado (al lado de ZABISU, no gasta papel)
+function navCoposEsquina(): string
+{
+    $s = navCopo(30, 8, 6, 1.3) . navCopo(12, 22, 4, 1.2) . navCopo(32, 34, 4.5, 1.2) . navCopo(14, 48, 5.5, 1.3) . navCopo(32, 62, 3.5, 1.1);
+    return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 70' aria-hidden='true' style='display:block;width:40px;height:70px'>{$s}</svg>";
+}
+
+function navFilaCoposChica(): string
+{
+    $n = 9; $paso = NAV_ANCHO / $n; $s = "";
+    for ($i = 0; $i < $n; $i++) $s .= navCopo($paso * $i + $paso / 2, 6, $i % 2 === 0 ? 4.5 : 3, 1.2);
+    return navSvg(NAV_ANCHO, 12, $s);
+}
+
+// Logo (72 px ≈ 19 mm) con ZABISU, folio y fecha al lado, como el ticket normal
+function navRenglonMarca(int $tema, string $folio, string $fecha): string
+{
+    $logo = "<div style='position:relative;width:72px;height:72px;flex-shrink:0'>" . navLogo(72)
+          . ($tema === 11 ? navGorroChico() : "") . "</div>";
+    $marca = "<div class='nav-marca' style='font-size:30px;letter-spacing:1px'>ZABISU</div>";
+    if ($tema === 13) $marca = "<div class='nav-negativo' style='display:inline-block;padding:3px 6px 1px'>{$marca}</div>";
+    $copos = $tema === 11 ? "<div style='position:absolute;right:0;top:0'>" . navCoposEsquina() . "</div>" : "";
+    return "<div style='position:relative;display:flex;align-items:center;gap:8px'>{$copos}{$logo}<div style='min-width:0'>{$marca}"
+         . "<div class='folio' style='font-size:15px;margin-top:4px;white-space:nowrap'>" . htmlspecialchars($folio) . "</div>"
+         . "<div class='small'>" . htmlspecialchars($fecha) . "</div></div></div>";
+}
+
+function encabezadoNavidad(int $tema, string $folio, string $fecha): string
+{
+    if (navidadGrande()) return encabezadoNavidadGrande($tema, $folio, $fecha);
+    if ($tema === 12) return navGuirnaldaChica() . navRenglonMarca($tema, $folio, $fecha);
+    if ($tema === 13) return "<div style='margin-bottom:4px'>" . navTejido(12) . "</div>" . navRenglonMarca($tema, $folio, $fecha);
+    return navRenglonMarca($tema, $folio, $fecha);
+}
+
+function separadorNavidad(int $tema): string
+{
+    return navidadGrande() ? separadorNavidadGrande($tema) : "<div class='line'></div>";
+}
+
+// Pie de un solo renglón
+function pieNavidad(int $tema): string
+{
+    if (navidadGrande()) return pieNavidadGrande($tema);
+    // Sin pie: cada milímetro cuenta para no pasarse del papel
     return "";
 }
