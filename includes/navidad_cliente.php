@@ -1,6 +1,6 @@
 <?php
 /*
-    Toque navideño del menú del cliente (16-dic-2026 al 4-ene-2027):
+    Toque navideño del cliente, menú y confirmación (16-dic-2026 al 4-ene-2027):
       · Nevada de gis: copos tenues que caen solo sobre el encabezado.
         Sin animación si el teléfono pide "reducir movimiento".
       · Ramita de pino a trazo de gis con una esfera naranja, colgando
