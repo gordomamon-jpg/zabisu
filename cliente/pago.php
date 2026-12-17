@@ -672,6 +672,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
     <link rel="stylesheet" href="../assets/css/menu-pizarron.css?v=2">
     <link rel="stylesheet" href="../assets/css/cliente-pizarron.css?v=7">
     <link rel="stylesheet" href="../assets/css/cliente-fluido.css?v=1">
+    <?php require_once "../includes/navidad_cliente.php"; $paNavidad = navidadClienteActiva(); ?>
+    <?php if ($paNavidad): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=2"><?php endif; ?>
     <?php endif; ?>
 </head>
 <body<?php echo $disenoNuevo ? ' class="pz pz-cliente"' : ''; ?>>
@@ -680,11 +682,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
 <!-- ── Marca de agua fija ── -->
 <img class="zb-marca-watermark" src="../assets/img/LOGO_BLANCO.png" alt="">
 
-<div class="contenedor">
+<div class="contenedor<?php echo !empty($paNavidad) ? ' nv' : ''; ?>">
 
 <!-- ══ HERO ══════════════════════════════════════════════════ -->
 <?php if ($disenoNuevo): ?>
+<?php if ($paNavidad) echo navidadNevada(); ?>
 <header class="pz-cab">
+    <?php if ($paNavidad) echo navidadRamita(); ?>
     <div class="pz-marca">
         <img src="../assets/img/LOGO_N_128.png" alt="">
         <div>
