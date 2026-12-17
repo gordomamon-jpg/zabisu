@@ -673,7 +673,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["finalizar_pedido"])) 
     <link rel="stylesheet" href="../assets/css/cliente-pizarron.css?v=7">
     <link rel="stylesheet" href="../assets/css/cliente-fluido.css?v=1">
     <?php require_once "../includes/navidad_cliente.php"; $paNavidad = navidadClienteActiva(); ?>
-    <?php if ($paNavidad): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=2"><?php endif; ?>
+    <?php if ($paNavidad): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=3"><?php endif; ?>
     <?php endif; ?>
 </head>
 <body<?php echo $disenoNuevo ? ' class="pz pz-cliente"' : ''; ?>>

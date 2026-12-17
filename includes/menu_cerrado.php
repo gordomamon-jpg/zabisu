@@ -15,6 +15,11 @@
 const CERRADO_HORA_PUBLICA = "18:30"; // desde aquí se dice "ya casi"; no se muestra
 const CERRADO_HORA_CIERRE  = "11:50";
 
+// Vacaciones de fin de año: si no hay menú cargado, pantalla navideña
+// (pz_aviso la decora por la clave "navidad"). ?vacaciones=1 la fuerza.
+const VACACIONES_DESDE = "2026-12-17";
+const VACACIONES_HASTA = "2027-01-05";
+
 function menuCerradoAviso(PDO $c, bool $seActualiza = false, ?int $ahora = null): array
 {
     date_default_timezone_set("America/Mexico_City");
@@ -40,6 +45,22 @@ function menuCerradoAviso(PDO $c, bool $seActualiza = false, ?int $ahora = null)
     );
     $st->execute([":a" => $momento]);
     $menu = $st->fetch(PDO::FETCH_ASSOC);
+
+    $forzarVac = ($_GET["vacaciones"] ?? "") === "1";
+    // Termina el 5-ene a la hora de cierre: después ya no tiene sentido "regresamos el lunes 5"
+    if ($forzarVac || (!$menu && $hoy >= VACACIONES_DESDE && $momento < VACACIONES_HASTA . " " . CERRADO_HORA_CIERRE . ":00")) {
+        return [
+            "titulo"   => "Nos vemos en 2027",
+            "letrero"  => "Vacaciones",
+            "letrero2" => "¡Felices fiestas!",
+            "texto"    => "La cocina descansa unos días. Gracias por comer con nosotros este año.",
+            "boleto"   => ["titulo" => "Regresamos el lunes 5 de enero", "lineas" => [
+                "El menú sale el <b>domingo 4 en la noche</b>",
+                "Como siempre, de lunes a jueves",
+            ]],
+            "navidad"  => true,
+        ];
+    }
 
     if ($menu) {
         $tsMenu    = strtotime($menu["fecha"]);

@@ -14,6 +14,7 @@
         'botones'   => [['texto' => '...', 'url' => '...', 'tipo' => 'principal|contorno|liga', 'nueva' => bool], ...],
         'canal'     => true,                     // invitación al Canal
         'revisar'   => false,                    // recarga sola cuando se publica el menú
+        'navidad'   => false,                    // vacaciones: nieve, ramita, luces (navidad_cliente.php)
     ]
 */
 require_once __DIR__ . "/canal_whatsapp.php";
@@ -21,6 +22,8 @@ require_once __DIR__ . "/canal_whatsapp.php";
 function pzPantallaAviso(array $a): void
 {
     $titulo = $a['titulo'] ?? '';
+    $nav = !empty($a['navidad']);
+    if ($nav) require_once __DIR__ . "/navidad_cliente.php";
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -40,12 +43,15 @@ function pzPantallaAviso(array $a): void
     <link rel="stylesheet" href="../assets/css/menu-pizarron.css?v=2">
     <link rel="stylesheet" href="../assets/css/cliente-pizarron.css?v=7">
     <link rel="stylesheet" href="../assets/css/cliente-fluido.css?v=1">
+    <?php if ($nav): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=3"><?php endif; ?>
 </head>
-<body class="pz pz-cliente pz-aviso">
+<body class="pz pz-cliente pz-aviso<?php echo $nav ? ' nv-vac' : ''; ?>">
 <?php require __DIR__ . "/pz_filtros.php"; ?>
 
-<main class="pa-pagina">
+<main class="pa-pagina<?php echo $nav ? ' nv' : ''; ?>">
+    <?php if ($nav) echo navidadNevada(true) . navidadDestellos(); ?>
     <header class="pz-cab">
+        <?php if ($nav) echo navidadRamita(); ?>
         <a class="pz-marca" href="menu.php" aria-label="Zabisu, ir al menú">
             <img src="../assets/img/LOGO_N_128.png" alt="">
             <div>
@@ -59,6 +65,7 @@ function pzPantallaAviso(array $a): void
     <div class="pa-letrero" aria-hidden="true">
         <span class="pa-letrero__clavo"></span>
         <svg class="pa-letrero__hilo" viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M100 4 L22 56 M100 4 L178 56" stroke="#8d8a84" stroke-width="2" fill="none"/></svg>
+        <?php if ($nav) echo navidadLuces(); ?>
         <div class="pa-letrero__carton">
             <span class="pa-letrero__rotulo"><?php echo htmlspecialchars($a['letrero']); ?></span>
             <?php if (!empty($a['letrero2'])): ?>

@@ -42,7 +42,7 @@ $pzSecciones = ["Plato fuerte" => "Plato fuerte", "Sopa" => "Sopa", "Complemento
     <link rel="preload" href="../assets/fonts/alfa-slab-one-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="../assets/css/menu-pizarron.css?v=5">
     <link rel="stylesheet" href="../assets/css/cliente-fluido.css?v=1">
-    <?php if ($pzNavidad): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=2"><?php endif; ?>
+    <?php if ($pzNavidad): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=3"><?php endif; ?>
 </head>
 <body class="pz pz-menu">
 
