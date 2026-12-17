@@ -1,0 +1,23 @@
+/* Toque navideño del menú (ver includes/navidad_cliente.php) */
+.pz-pagina.nv{position:relative}
+.nv .pz-cab{position:relative}
+
+/* Ramita: esquina derecha del encabezado, colgando del borde superior */
+.nv-ramita{position:absolute;top:0;right:8px;width:104px;height:auto;pointer-events:none;
+  transform:rotate(-4deg);transform-origin:top right}
+
+/* Nevada de gis: solo la franja del encabezado, se desvanece hacia abajo */
+.nv-nieve{position:absolute;left:0;right:0;top:0;height:200px;overflow:hidden;pointer-events:none;
+  -webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent)}
+.nv-nieve i{position:absolute;top:-8px;border-radius:50%;background:#ECEBE7;
+  animation:nv-cae linear infinite}
+@keyframes nv-cae{
+  from{transform:translate(0,-10px)}
+  50%{transform:translate(6px,100px)}
+  to{transform:translate(-2px,210px)}
+}
+@media (prefers-reduced-motion:reduce){
+  .nv-nieve i{animation:none;top:auto}
+  .nv-nieve i:nth-child(odd){top:40px}
+  .nv-nieve i:nth-child(even){top:90px}
+}

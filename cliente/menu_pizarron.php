@@ -7,6 +7,8 @@
     $ratingsTotal, $ratingsProm).
 */
 if (!isset($menuActivo)) { header("Location: menu.php"); exit; }
+require_once __DIR__ . "/../includes/navidad_cliente.php";
+$pzNavidad = navidadClienteActiva();
 
 $pzDiasMin = ['Sunday'=>'domingo','Monday'=>'lunes','Tuesday'=>'martes','Wednesday'=>'miércoles','Thursday'=>'jueves','Friday'=>'viernes','Saturday'=>'sábado'];
 $pzMesesC  = ['01'=>'ene','02'=>'feb','03'=>'mar','04'=>'abr','05'=>'may','06'=>'jun','07'=>'jul','08'=>'ago','09'=>'sep','10'=>'oct','11'=>'nov','12'=>'dic'];
@@ -40,6 +42,7 @@ $pzSecciones = ["Plato fuerte" => "Plato fuerte", "Sopa" => "Sopa", "Complemento
     <link rel="preload" href="../assets/fonts/alfa-slab-one-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="../assets/css/menu-pizarron.css?v=5">
     <link rel="stylesheet" href="../assets/css/cliente-fluido.css?v=1">
+    <?php if ($pzNavidad): ?><link rel="stylesheet" href="../assets/css/navidad-cliente.css?v=1"><?php endif; ?>
 </head>
 <body class="pz pz-menu">
 
@@ -69,9 +72,11 @@ try { if (sessionStorage.getItem("zb_entrada")) document.documentElement.classLi
 <?php require_once "../includes/aviso_sin_servicio.php"; ?>
 <?php require_once "../includes/aviso_whatsapp.php"; ?>
 
-<main class="pz-pagina">
+<main class="pz-pagina<?php echo $pzNavidad ? ' nv' : ''; ?>">
+    <?php if ($pzNavidad) echo navidadNevada(); ?>
 
     <header class="pz-cab">
+        <?php if ($pzNavidad) echo navidadRamita(); ?>
         <div class="pz-marca">
             <img src="../assets/img/LOGO_N_128.png" alt="">
             <div>
